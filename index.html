@@ -4376,7 +4376,10 @@ body {
       try {
         const params = {
           key: requestCategory,
-          category: requestCategory,
+          // 分类字典项：getCategories 返回的 { key, name } 原对象（找不到为 null）
+          category: (CATEGORIES && CATEGORIES.find(function(c) {
+            return c && c.key === requestCategory;
+          })) || null,
           refresh: refresh,
           offset: requestOffset,
           siteUrl: getActiveSiteUrl()
