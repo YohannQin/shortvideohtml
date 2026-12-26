@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>短视频</title>
+  <!-- Swiper CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+  <!-- hls.js -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@0.14.17/dist/hls.min.js"></script>
+  <link rel="stylesheet" href="shortvideo.css" />
+</head>
+<body>
+
+  <!-- ===== 顶部分类栏 ===== -->
+  <div class="category-bar" id="categoryBar">
+    <div class="category-tabs" id="categoryTabs"></div>
+    <button class="search-btn" id="searchBtn" aria-label="搜索">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+    </button>
+  </div>
+
+  <!-- ===== feed 来源条（从搜索/用户主页进入播放后显示，可返回上一页） ===== -->
+  <div class="feed-context-bar" id="feedContextBar">
+    <button class="feed-context-back" id="feedContextBackBtn" aria-label="返回">‹</button>
+    <button class="feed-context-pill" id="feedContextPill">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+      <span id="feedContextText"></span>
+    </button>
+  </div>
+
+  <!-- ===== 设置页面（插件安装与管理） ===== -->
+  <div class="plugin-modal" id="pluginModal">
+    <div class="plugin-modal-header">
+      <button class="plugin-close" id="pluginCloseBtn" aria-label="返回">‹</button>
+      <h3>设置</h3>
+    </div>
+    <div class="plugin-body">
+      <div class="plugin-section">
+        <div class="plugin-section-title">安装插件</div>
+        <button class="plugin-section-link" id="pluginUrlEntry">URL 安装<span class="arrow">›</span></button>
+        <button class="plugin-section-link" id="pluginLocalEntry">本地安装<span class="arrow">›</span></button>
+      </div>
+      <div class="plugin-section">
+        <div class="plugin-section-title">已安装</div>
+        <div class="plugin-list" id="pluginList"></div>
+      </div>
+      <button class="plugin-section-link" id="pluginAboutBtn">关于网页<span class="arrow">›</span></button>
+      <div class="plugin-msg" id="pluginMsg"></div>
+    </div>
+  </div>
+
+  <!-- ===== URL 安装弹窗 ===== -->
+  <div class="plugin-site-overlay install" id="pluginUrlOverlay"></div>
+  <div class="plugin-site-dialog install" id="pluginUrlDialog">
+    <h3>URL 安装</h3>
+    <input type="text" id="pluginUrlInput" placeholder="插件 .js 文件 URL" />
+    <div class="plugin-site-actions">
+      <button id="pluginUrlCancelBtn">取消</button>
+      <button class="primary" id="pluginUrlConfirmBtn">确认</button>
+    </div>
+  </div>
+
+  <!-- ===== 本地安装弹窗 ===== -->
+  <div class="plugin-site-overlay install" id="pluginLocalOverlay"></div>
+  <div class="plugin-site-dialog install" id="pluginLocalDialog">
+    <h3>本地安装</h3>
+    <input type="text" id="pluginFilePathInput" class="file-path-input" placeholder="点击选择 .js 文件路径" readonly />
+    <input type="file" id="pluginFileInput" accept=".js,application/javascript,text/javascript" hidden />
+    <div class="plugin-site-actions">
+      <button id="pluginLocalCancelBtn">取消</button>
+      <button class="primary" id="pluginLocalConfirmBtn">确认</button>
+    </div>
+  </div>
+
+  <!-- ===== 关于网页（插件接口说明） ===== -->
+  <div class="plugin-modal about-panel" id="aboutPanel">
+    <div class="plugin-modal-header">
+      <button class="plugin-close" id="aboutCloseBtn" aria-label="返回">‹</button>
+      <h3>关于网页</h3>
+    </div>
+    <div class="plugin-body">
+      <div class="plugin-hint">
+        当前站点：<b id="pluginSite"></b><br />
+        插件为 <b>.js</b> 文件，调用 <b>registerShortVideoPlugin({ name, match, siteUrl, getVideoList, getVideoMedia })</b> 注册。<b>siteUrl</b> 为插件对应的站源网址，调用接口时作为 <b>params.siteUrl</b> 传入，未设置时使用当前页面地址；也可点击下方插件卡片的「网址」按钮修改并保存。getVideoList 返回视频数组或 { list, hasMore }；getVideoMedia 返回媒体地址或 { src, hlsSrc }。支持返回 Promise。<br />
+        可选接口：<b>getVideoInfo(video)</b> 滑动时更新信息；<b>getCategories(params)</b> 返回 [{ key, name }] 自定义顶部分类（返回字符串数组亦可）——<b>分类的唯一来源，初始为空，未实现/返回空/失败时退化为单个「推荐」占位分类</b>；<b>searchVideo({ keyword, offset })</b> 搜索（双列结果）；<b>getUserInfo({ author, video })</b> 返回 { name, avatar, desc, fans, likes }；<b>getUserVideos({ author })</b> 返回用户视频列表；<b>getComments({ video, offset, limit })</b> 返回评论（Array 或 { list, hasMore, total }，项为 { user, content, avatar, time, likes }），点击评论按钮时调用并支持触底翻页；<b>addComment({ video, content })</b> 发送评论，未实现时仅本地保存。<br />
+        登录：<b>renderLogin(container, ctx)</b> 自定义登录界面，或 <b>doLogin(values, { ctx, rememberAccount, autoLogin })</b> 配合 <b>loginFields</b> 使用宿主表单，或声明 <b>loginUrl</b> 由宿主打开登录页；可选 <b>checkAuth</b> 主动探测、<b>autoLogin(ctx)</b> 自动续期（ctx 含 getAuth/saveAuth/clearAuth/close/openUrl）；登录过期时插件抛 <b>AUTH_EXPIRED</b> 开头错误，宿主自动尝试续期并提示重新登录。凭据通过 <b>params.auth</b> 注入各数据接口。<br />
+        配置：插件可声明 <b>config</b> 对象（配置的唯一入口）：{ maxVideos, preloadThreshold, preloadCount, storageTime, defaultCategory }，分别为每分类缓存上限/预加载阈值/预加载数量/缓存有效期(小时)/默认分类 key，切换插件时自动生效。插件自定义分类统一由 <b>getCategories</b> 提供（config 不含分类，避免两处重复）。
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 站源网址弹窗 ===== -->
+  <div class="plugin-site-overlay" id="pluginSiteOverlay"></div>
+  <div class="plugin-site-dialog" id="pluginSiteDialog">
+    <h3>修改站源网址</h3>
+    <div class="plugin-site-name" id="pluginSiteName"></div>
+    <input type="text" id="pluginSiteInput" placeholder="https://example.com" />
+    <div class="plugin-site-actions">
+      <button id="pluginSiteCancelBtn">取消</button>
+      <button class="primary" id="pluginSiteSaveBtn">保存</button>
+    </div>
+  </div>
+
+  <!-- ===== 插件登录面板 ===== -->
+  <div class="plugin-login-panel" id="pluginLoginPanel">
+    <div class="plugin-modal-header">
+      <button class="plugin-close" id="pluginLoginCloseBtn" aria-label="返回">‹</button>
+      <h3 id="pluginLoginTitle">登录</h3>
+    </div>
+    <div class="plugin-login-body" id="pluginLoginBody"></div>
+  </div>
+
+  <!-- ===== 登录过期弹窗 ===== -->
+  <div class="plugin-site-overlay auth" id="authExpiredOverlay"></div>
+  <div class="plugin-site-dialog auth" id="authExpiredDialog">
+    <h3>登录已过期</h3>
+    <div class="plugin-site-name" id="authExpiredText"></div>
+    <div class="plugin-site-actions">
+      <button id="authExpiredCancelBtn">取消</button>
+      <button class="primary" id="authExpiredLoginBtn">重新登录</button>
+    </div>
+  </div>
+
+  <!-- ===== Swiper 容器 ===== -->
+  <div class="swiper">
+    <div class="swiper-wrapper"></div>
+    <div class="loading-more" id="loadingMore">加载更多...</div>
+  </div>
+
+  <!-- 全局加载遮罩 -->
+  <div id="global-loader">
+    <div class="spinner"></div>
+    <p>加载中...</p>
+  </div>
+
+  <!-- ===== 评论面板（底部半屏，数据来自插件 getComments） ===== -->
+  <div class="panel-overlay" id="panelOverlay"></div>
+  <div class="comment-panel" id="commentPanel">
+    <div class="panel-drag-bar"></div>
+    <div class="panel-header">
+      <h3><span id="commentCount">0</span> 条评论</h3>
+      <button class="close-btn" id="closePanelBtn">✕</button>
+    </div>
+    <div class="comment-list" id="commentList"></div>
+    <div class="comment-input">
+      <input type="text" id="commentInput" placeholder="善语结善缘，恶言伤人心" maxlength="200" />
+      <button id="sendCommentBtn">发送</button>
+    </div>
+  </div>
+
+  <!-- ===== 底部导航栏 ===== -->
+  <div class="bottom-bar">
+    <div class="bottom-left" id="siteNameLabel">当前站点</div>
+    <button class="bottom-center" id="siteSwitchBtn">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 7h10l-3-3 1.4-1.4L21.8 9l-6.4 6.4L14 14l3-3H7V7zm10 10H7l3 3-1.4 1.4L2.2 15l6.4-6.4L10 10l-3 3h10v4z"/></svg>
+      切换站点
+    </button>
+    <button class="bottom-right" id="historyBtn" aria-label="历史">
+      <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+    </button>
+    <button class="bottom-right" id="settingsBtn" aria-label="设置">
+      <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94c0-.32-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.62-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.41.34.61.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.56 1.62-.94l2.39.96c.2.12.47.02.61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+    </button>
+  </div>
+
+  <!-- ===== 站点切换弹层 ===== -->
+  <div class="site-sheet-overlay" id="siteSheetOverlay"></div>
+  <div class="site-sheet" id="siteSheet">
+    <div class="site-sheet-header">
+      <h3>切换站点</h3>
+      <button class="site-sheet-close" id="siteSheetCloseBtn">✕</button>
+    </div>
+    <div class="site-sheet-list" id="siteSheetList"></div>
+  </div>
+
+  <!-- ===== 搜索面板 ===== -->
+  <div class="search-panel" id="searchPanel">
+    <div class="search-header">
+      <button class="search-back" id="searchBackBtn" aria-label="返回">‹</button>
+      <div class="search-input-wrap">
+        <input type="text" id="searchInput" placeholder="搜索视频/用户" enterkeyhint="search" />
+      </div>
+      <button class="search-submit" id="searchSubmitBtn">搜索</button>
+    </div>
+    <div class="search-history" id="searchHistory"></div>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+
+  <!-- ===== 用户主页 ===== -->
+  <div class="profile-panel" id="profilePanel">
+    <div class="profile-header">
+      <button class="profile-back" id="profileBackBtn" aria-label="返回">‹</button>
+      <h3>用户主页</h3>
+    </div>
+    <div class="profile-body" id="profileBody"></div>
+  </div>
+
+  <!-- ===== 历史面板（浏览/喜欢/收藏） ===== -->
+  <div class="history-panel" id="historyPanel">
+    <div class="history-header">
+      <button class="search-back" id="historyBackBtn" aria-label="返回">‹</button>
+      <h3>历史</h3>
+    </div>
+    <div class="history-tabs" id="historyTabs">
+      <button class="history-tab active" data-tab="browse">浏览</button>
+      <button class="history-tab" data-tab="like">喜欢</button>
+      <button class="history-tab" data-tab="fav">收藏</button>
+    </div>
+    <div class="history-filter" id="historyFilter"></div>
+    <div class="history-content" id="historyContent"></div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- 依赖库 -->
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+  <script src="shortvideo.js"></script>
+</body>
+</html>
