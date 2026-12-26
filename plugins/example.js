@@ -1,12 +1,14 @@
-
 /**
- * 短视频插件示例（.js）
+ * 短视频插件示例（.js）—— 含完整演示数据实现
  *
  * 安装方式：
  *   1) 页面右上角「插件」→ URL 安装 / 粘贴代码 / 选择本文件
  *   2) 宿主调用：window.ShortVideoPlugins.install(code)（code 为本文件文本）
  *
  * 插件通过 registerShortVideoPlugin() 注册，支持同步或返回 Promise。
+ * 本文件开箱即用：内置模拟数据 + 公共测试视频，安装后可直接体验全部功能
+ * （分类/列表/搜索/用户主页/评论）。接入真实站点时，
+ * 将各接口内的模拟数据替换为 requestApi 请求（每个接口均有注释示例）。
  * 需要登录的站点可选用 doLogin / renderLogin / loginUrl / autoLogin，
  * 详见文件末尾「登录体系」说明；登录后凭据经 params.auth 注入各数据接口。
  *
@@ -17,11 +19,62 @@ registerShortVideoPlugin({
   name: 'example-site',
   title: '示例站点',
   version: '1.0.0',
-  description: '按站点匹配，示例实现视频列表与媒体地址获取',
+  description: '演示插件：内置模拟数据 + 公共测试视频，可体验分类/搜索/用户主页/评论',
   // 当前页面 URL 包含任一字符串 / 匹配正则时自动启用
   match: ['example.com'],
   // 站源网址：作为 params.siteUrl 传给各接口；也可在「设置」页修改并保存
   siteUrl: 'https://example.com',
+
+  /**
+   * 可选：插件配置（配置的唯一入口，切换插件时自动生效）
+   * @type {Object}
+   * maxVideos         每分类缓存视频数上限
+   * preloadThreshold  预加载阈值（滑到倒数第 N 个时预加载下一页）
+   * preloadCount      预加载数量
+   * storageTime       缓存有效期（小时），0 为不过期
+   * defaultCategory   默认分类 key（须在 getCategories 返回的分类内，否则回落第一个）
+   */
+  // config: {
+  //   maxVideos: 30,
+  //   preloadThreshold: 3,
+  //   preloadCount: 2,
+  //   storageTime: 24,
+  //   defaultCategory: 'recommend'
+  // },
+
+  /**
+   * 自定义顶部分类（分类的唯一来源，页面初始为空；
+   * 未实现/返回空时退化为单个「推荐」占位分类）
+   * @param {Object} params { siteUrl, auth }
+   * @returns {Promise<Array<{key: string, name: string}> | string[]> | Array}
+   *         元素支持 { key, name } 或纯字符串；key 会去重
+   */
+  async getCategories(params) {
+    // ---- 真实站点请求示例（接入真实站点时解开注释，删除下面的模拟数据） ----
+    // const data = await requestApi('/categories', { auth: params.auth });
+    // return (data.list || []).map(function (c) { return { key: c.id, name: c.title }; });
+
+    // 演示分类（与 getVideoList 的 catMap 一一对应）
+    return [{
+      key: 'recommend',
+      name: '推荐'
+    }, {
+      key: 'hot',
+      name: '热门'
+    }, {
+      key: 'tech',
+      name: '科技'
+    }, {
+      key: 'life',
+      name: '生活'
+    }, {
+      key: 'music',
+      name: '音乐'
+    }, {
+      key: 'game',
+      name: '游戏'
+    }];
+  },
 
   /**
    * 获取视频列表
@@ -30,69 +83,278 @@ registerShortVideoPlugin({
    * @returns {Promise<{list: Array, hasMore: boolean}>}
    */
   async getVideoList(params) {
-    const { key, offset = 0, auth } = params || {};
+    const p = typeof params === 'string' ? JSON.parse(params || '{}') : (params || {});
+    const offset = p.offset || 0;
 
     // ---- 真实站点请求示例（接入真实站点时解开注释，删除下面的模拟数据） ----
-    // const data = await requestApi('/feed?type=' + encodeURIComponent(key) + '&offset=' + offset, {
-    //   auth: auth   // 宿主注入的登录凭据（JSON 字符串），requestApi 内部已解析为请求头
+    // const data = await requestApi('/feed?type=' + encodeURIComponent(p.key) + '&offset=' + offset, {
+    //   auth: p.auth   // 宿主注入的登录凭据（JSON 字符串），requestApi 内部已解析为请求头
     // });
     // return {
     //   list: (data.items || []).map(mapVideo),
     //   hasMore: !!data.hasMore
     // };
 
-    // TODO: 在这里请求目标站点接口或解析页面 HTML，替换为真实数据
-    const list = [
-      {
-        id: 'example-' + offset,
-        src: 'https://www.w3schools.com/html/mov_bbb.mp4',
-        poster: 'https://picsum.photos/seed/example/720/1280',
-        author: '@示例作者',
-        title: '示例视频 ' + (offset + 1),
-        tags: ['#示例', '#插件'],
-        time: new Date().toISOString().replace('T', ' ').slice(0, 16),
-        startTime: 0.1,
-        likes: 128,
-        comments: [{ user: '路人甲', content: '来自插件的视频' }],
-        favs: 8,
-        shares: 2
+    // 演示数据：批量生成模拟视频
+    const batchSize = offset === 0 ? 4 : (2 + Math.floor(Math.random() * 3));
+    const catMap = {
+      recommend: {
+        author: '@推荐君',
+        title: '精选内容',
+        tags: ['#推荐', '#热门']
+      },
+      hot: {
+        author: '@热榜君',
+        title: '今日最火 🔥',
+        tags: ['#热门', '#爆款']
+      },
+      tech: {
+        author: '@极客',
+        title: 'AI 新突破',
+        tags: ['#AI', '#科技']
+      },
+      life: {
+        author: '@生活家',
+        title: '日常 vlog',
+        tags: ['#Vlog', '#日常']
+      },
+      music: {
+        author: '@音乐人',
+        title: '即兴演奏 🎹',
+        tags: ['#音乐', '#钢琴']
+      },
+      game: {
+        author: '@游戏王',
+        title: '精彩操作',
+        tags: ['#游戏', '#吃鸡']
       }
-    ];
+    };
+    const catInfo = catMap[p.key] || catMap.recommend;
+    const baseAuthors = ['@萌宠日记', '@光影捕手', '@技术流', '@美食家', '@旅行者'];
+    const baseTitles = ['悠闲午后', '城市夜景', '多彩生活', '烘焙时光', '海边日落'];
 
-    return { list, hasMore: true };
+    const list = [];
+    for (let i = 0; i < batchSize; i++) {
+      const idx = offset + i;
+      const useHLS = Math.random() > 0.5;
+      const src = useHLS ?
+        'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' :
+        'https://www.w3schools.com/html/mov_bbb.mp4';
+      const now = new Date();
+      const timeStr = now.toISOString().replace('T', ' ').slice(0, 16);
+      const author = i === 0 ? catInfo.author : baseAuthors[i % baseAuthors.length];
+      const title = i === 0 ? catInfo.title : baseTitles[i % baseTitles.length] + ` ${i}`;
+      const tags = i === 0 ? catInfo.tags.slice() : ['#新鲜', '#推荐'].slice(0, 1 + i % 2);
+
+      list.push({
+        id: Date.now() + idx,
+        src: src,
+        poster: `https://picsum.photos/seed/${Date.now() + idx}/720/1280`,
+        author: author,
+        title: title,
+        tags: tags,
+        time: timeStr,
+        startTime: Math.random() * 5,
+        likes: Math.floor(Math.random() * 300) + 50,
+        comments: [{
+          user: '路人甲',
+          content: '前排围观'
+        }, {
+          user: '小可爱',
+          content: '太棒了！'
+        }]
+      });
+    }
+    return {
+      list: list,
+      hasMore: true
+    };
   },
 
   /**
    * 获取视频媒体地址（列表未给出 src 时用于解析）
    * @returns {Promise<{src?: string, hlsSrc?: string}> | string}
    */
-  async getVideoMedia(video) {
+  getVideoMedia(video) {
     // ---- 二次解析示例（列表未直接给出播放地址时） ----
     // if (video.playId) {
     //   const data = await requestApi('/play/' + encodeURIComponent(video.playId));
     //   return { src: data.url, hlsSrc: data.hls };
     // }
-    // TODO: 如需二次请求签名/解密，在这里实现
-    return { src: video.src, hlsSrc: video.hlsSrc };
-  }
+    return {
+      src: video.src,
+      hlsSrc: video.hlsSrc
+    };
+  },
 
   /**
-   * 可选：自定义顶部分类（未实现/返回空时使用宿主默认分类）
-   * @param {Object} params { siteUrl, auth }
-   * @returns {Promise<Array<{key: string, name: string}> | string[]> | Array}
-   *         元素支持 { key, name } 或纯字符串；key 会去重
+   * 搜索接口（顶部搜索按钮，结果双列展示）
+   * @param {Object} params { keyword, offset, key, siteUrl, auth }
+   * @returns {Promise<Array | {list: Array, hasMore: boolean}>}
    */
-  // async getCategories(params) {
-  //   // TODO: 请求目标站点分类接口（或写死站点分类）
-  //   // const data = await requestApi('/categories', { auth: params.auth });
-  //   // return (data.list || []).map(function (c) { return { key: c.id, name: c.title }; });
-  //   return [
-  //     { key: 'recommend', name: '推荐' },
-  //     { key: 'hot',       name: '热门' },
-  //     { key: 'movie',     name: '影视' }
-  //   ];
-  //   // 分类对应 getVideoList 的 params.key，插件侧用它请求不同分类的数据
-  // }
+  async searchVideo(params) {
+    const p = typeof params === 'string' ? JSON.parse(params || '{}') : (params || {});
+    const kw = (p.keyword || '').trim();
+    const offset = p.offset || 0;
+
+    // ---- 真实站点请求示例 ----
+    // const data = await requestApi('/search?wd=' + encodeURIComponent(kw) + '&offset=' + offset, {
+    //   auth: p.auth
+    // });
+    // return { list: (data.items || []).map(mapVideo), hasMore: !!data.hasMore };
+
+    // 演示数据：按关键词生成模拟结果
+    const count = 6;
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const idx = offset + i;
+      const useHLS = Math.random() > 0.5;
+      list.push({
+        id: 'search-' + (kw || 'kw') + '-' + idx,
+        src: useHLS ?
+          'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' :
+          'https://www.w3schools.com/html/mov_bbb.mp4',
+        poster: `https://picsum.photos/seed/search-${encodeURIComponent(kw || 'kw')}-${idx}/720/1280`,
+        author: '@搜索达人',
+        title: (kw ? '【' + kw + '】' : '') + '相关视频 ' + (idx + 1),
+        tags: kw ? ['#' + kw, '#搜索'] : ['#搜索'],
+        time: new Date().toISOString().replace('T', ' ').slice(0, 16),
+        startTime: 0.1,
+        likes: Math.floor(Math.random() * 500) + 20,
+        comments: [{
+          user: '路人甲',
+          content: '搜出来的视频'
+        }]
+      });
+    }
+    return {
+      list: list,
+      hasMore: true
+    };
+  },
+
+  /**
+   * 用户信息（点击作者名/头像进入用户主页时调用）
+   * @param {Object} params { author, video, siteUrl }
+   * @returns {Promise<{name, avatar, desc, fans, likes}>}
+   */
+  async getUserInfo(params) {
+    const p = typeof params === 'string' ? JSON.parse(params || '{}') : (params || {});
+    const v = p.video || {};
+    // ---- 真实站点请求示例 ----
+    // const data = await requestApi('/user?name=' + encodeURIComponent(p.author));
+    // return { name: data.nickname, avatar: data.avatar, desc: data.bio, fans: data.fans, likes: data.likes };
+    return {
+      name: p.author || v.author || '@未知用户',
+      avatar: v.avatar || 'https://picsum.photos/seed/user/100/100',
+      desc: '这位用户很懒，什么都没有留下～',
+      fans: Math.floor(Math.random() * 100000) + 100,
+      likes: Math.floor(Math.random() * 500000) + 1000
+    };
+  },
+
+  /**
+   * 用户视频列表（用户主页作品区，支持滚动加载）
+   * @param {Object} params { author, info, offset, siteUrl, auth }
+   * @returns {Promise<Array | {list: Array, hasMore: boolean}>}
+   */
+  async getUserVideos(params) {
+    const p = typeof params === 'string' ? JSON.parse(params || '{}') : (params || {});
+    const author = p.author || (p.video && p.video.author) || '@未知用户';
+    const offset = p.offset || 0;
+
+    // ---- 真实站点请求示例 ----
+    // const data = await requestApi('/user/videos?name=' + encodeURIComponent(author) + '&offset=' + offset, {
+    //   auth: p.auth
+    // });
+    // return { list: (data.items || []).map(mapVideo), hasMore: !!data.hasMore };
+
+    // 演示数据
+    const count = 9;
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const idx = offset + i;
+      const useHLS = Math.random() > 0.5;
+      list.push({
+        id: 'user-' + author + '-' + idx,
+        src: useHLS ?
+          'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' :
+          'https://www.w3schools.com/html/mov_bbb.mp4',
+        poster: `https://picsum.photos/seed/user-${encodeURIComponent(author)}-${idx}/720/1280`,
+        author: author,
+        title: 'TA 的作品 ' + (idx + 1),
+        tags: ['#作品'],
+        time: new Date().toISOString().replace('T', ' ').slice(0, 16),
+        startTime: 0.1,
+        likes: Math.floor(Math.random() * 1000) + 10,
+        comments: [{
+          user: '粉丝',
+          content: '支持！'
+        }]
+      });
+    }
+    return {
+      list: list,
+      hasMore: true
+    };
+  },
+
+  /**
+   * 评论列表（点击评论按钮时调用，底部半屏面板展示，触底翻页）
+   * @param {Object} params { video, offset, limit, siteUrl, auth }
+   * @returns {Promise<Array | {list: Array, hasMore: boolean, total?: number}>}
+   *          评论项字段：{ user, content, avatar?, time?, likes? }
+   */
+  async getComments(params) {
+    const p = typeof params === 'string' ? JSON.parse(params || '{}') : (params || {});
+    const v = p.video || {};
+    const offset = p.offset || 0;
+    const limit = p.limit || 20;
+
+    // ---- 真实站点请求示例 ----
+    // const data = await requestApi('/comments?vid=' + encodeURIComponent(v.id) +
+    //   '&offset=' + offset + '&limit=' + limit, { auth: p.auth });
+    // return {
+    //   list: (data.items || []).map(function (c) {
+    //     return { user: c.nickname, content: c.text, avatar: c.avatar, time: c.createTime, likes: c.likeCount };
+    //   }),
+    //   hasMore: !!data.hasMore,
+    //   total: data.total
+    // };
+
+    // 演示数据：视频自带评论 + 生成的模拟评论（offset 分页）
+    const total = 46;
+    const seed = (Array.isArray(v.comments) ? v.comments : []).map(function(c) {
+      return {
+        user: c.user || '匿名用户',
+        content: c.content || ''
+      };
+    });
+    const names = ['小可爱', '路人甲', '光影捕手', '技术流', '美食家', '旅行者', '夜猫子'];
+    const texts = [
+      '前排围观', '太棒了！', '这个必须点赞', '学到了学到了',
+      '画面好美', '求出处', '已经三连', '笑死我了'
+    ];
+    const list = [];
+    for (let i = 0; i < limit && offset + i < total; i++) {
+      const idx = offset + i;
+      if (idx < seed.length) {
+        list.push(seed[idx]);
+      } else {
+        list.push({
+          user: names[idx % names.length],
+          content: texts[idx % texts.length] + ' ' + (idx + 1),
+          time: Date.now() - (idx + 1) * 3600 * 1000,
+          likes: (idx * 7) % 99
+        });
+      }
+    }
+    return {
+      list: list,
+      hasMore: offset + list.length < total,
+      total: total
+    };
+  },
 
   /**
    * 可选：滑到某个视频时动态更新信息
@@ -103,41 +365,18 @@ registerShortVideoPlugin({
   // }
 
   /**
-   * 可选：搜索接口（顶部搜索按钮，结果双列展示）
-   * @param {Object} params { keyword, offset, key, siteUrl }
-   * @returns {Promise<Array | {list: Array, hasMore: boolean}>}
+   * 可选：发送评论（未实现时宿主仅本地保存）
+   * @param {Object} params { video, content, siteUrl, auth }
+   * @returns {Promise<boolean|Object>} 失败请抛错（宿主会提示并撤回该条评论）
    */
-  // async searchVideo(params) {
-  //   const { keyword, offset = 0, auth } = params || {};
-  //   // TODO: 请求站点搜索接口并映射为视频对象
-  //   // const data = await requestApi('/search?wd=' + encodeURIComponent(keyword) + '&offset=' + offset, {
-  //   //   auth: auth
-  //   // });
-  //   // return { list: (data.items || []).map(mapVideo), hasMore: !!data.hasMore };
-  //   return { list: [], hasMore: false };
-  // }
-
-  /**
-   * 可选：用户信息（点击作者名/头像进入用户主页时调用）
-   * @param {Object} params { author, video, siteUrl }
-   * @returns {Promise<{name, avatar, desc, fans, likes}>}
-   */
-  // async getUserInfo(params) {
-  //   return { name: params.author, avatar: '', desc: '', fans: 0, likes: 0 };
-  // }
-
-  /**
-   * 可选：用户视频列表（用户主页作品区，支持滚动加载）
-   * @param {Object} params { author, info, offset, siteUrl, auth }
-   * @returns {Promise<Array | {list: Array, hasMore: boolean}>}
-   */
-  // async getUserVideos(params) {
-  //   const { author, offset = 0, auth } = params || {};
-  //   // const data = await requestApi('/user/videos?name=' + encodeURIComponent(author) + '&offset=' + offset, {
-  //   //   auth: auth
-  //   // });
-  //   // return { list: (data.items || []).map(mapVideo), hasMore: !!data.hasMore };
-  //   return { list: [], hasMore: false };
+  // async addComment(params) {
+  //   const { video, content, auth } = params || {};
+  //   await requestApi('/comments', {
+  //     method: 'POST',
+  //     auth: auth,
+  //     body: { vid: video.id, content: content }
+  //   });
+  //   return true;
   // }
 
   // ===================== 登录体系（需要登录的站点按需解开注释） =====================
@@ -262,7 +501,6 @@ registerShortVideoPlugin({
  * @property {function(): void} clearAuth 清除登录凭据（登出时调用）
  * @property {function(): void} close 关闭登录面板（renderLogin / doLogin 成功后调用）
  * @property {function(string): void} openUrl 打开外部网页（系统浏览器或 WebView）
- * @property {Object} java 宿主桥对象（window.java，可用 java.log 打日志）
  */
 
 /**
