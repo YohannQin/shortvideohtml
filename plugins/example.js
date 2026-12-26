@@ -79,6 +79,7 @@ registerShortVideoPlugin({
   /**
    * 获取视频列表
    * @param {Object} params { key, category, refresh, offset, siteUrl, auth }
+   *   category 为 getCategories 返回的分类字典项 { key, name }（未找到为 null），取名称用 params.category?.name           
    *                        auth = 已保存的登录凭据（插件登录体系，见下）
    * @returns {Promise<{list: Array, hasMore: boolean}>}
    */
